@@ -17,8 +17,8 @@ from nltk.stem import WordNetLemmatizer
 
 # initialize the NLP tools:
 
-#     stop_words = set(stopwords.words("english"))
-#     lemmatizer = WordNetLemmatizer()
+stop_words = set(stopwords.words("english"))
+lemmatizer = WordNetLemmatizer()
 
 # configuring module logger
 logger = logging.getLogger(__name__)
