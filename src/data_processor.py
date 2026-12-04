@@ -1,8 +1,13 @@
 import logging
 import os
+import sys
 from typing import Optional
 
 import pandas as pd
+
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from config import DATA_PATH
 
 # Configure logging (core requirement for code quality)
 logging.basicConfig(
@@ -12,7 +17,7 @@ logging.basicConfig(
 
 
 def load_and_validate_data(
-    file_path: str = "data/Resume.csv",
+    file_path: str = DATA_PATH,
     required_columns: Optional[list[str]] = None,
 ) -> Optional[pd.DataFrame]:
     """

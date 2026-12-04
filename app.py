@@ -38,8 +38,7 @@ logging.basicConfig(
 logger = logging.getLogger("app")
 
 # Simple settings for the interface
-MAX_FILE_SIZE_MB = 5
-MIN_JOB_DESCRIPTION_WORDS = 5
+from config import MAX_FILE_SIZE_MB, MIN_JOB_DESCRIPTION_WORDS
 
 
 # ---------------------------------------------------------------------------
