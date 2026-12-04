@@ -1,42 +1,77 @@
-import os
-import pandas as pd
 import logging
+import os
+from typing import Optional
 
-# إعداد نظام الـ Logging (مطلب أساسي لجودة الكود)
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+import pandas as pd
 
-def load_and_validate_data(file_path: str = "data/Resume.csv") -> pd.DataFrame:
+# Configure logging (core requirement for code quality)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+)
+
+
+def load_and_validate_data(
+    file_path: str = "data/Resume.csv",
+    required_columns: Optional[list[str]] = None,
+) -> Optional[pd.DataFrame]:
     """
-    مهمة الطالبة الثانية: 
-    تحميل ملف السير الذاتية والتحقق من صحة امتداده، وجوده، وعدم كونه فارغاً.
+    Load the resumes dataset and validate that the path exists,
+    is a file with a CSV extension, and is not empty.
     """
     try:
-        # 1. التحقق من وجود الملف
-        if not os.path.exists(file_path):
-            raise FileNotFoundError(f"ملف البيانات غير موجود في المسار المحدد: {file_path}")
-        
-        # 2. التحقق من أن الامتداد CSV
-        if not file_path.endswith('.csv'):
-            raise ValueError("صيغة الملف غير صحيحة. يجب أن يكون الملف بصيغة CSV.")
-        
-        # 3. قراءة البيانات باستخدام مكتبة Pandas
+        # 1. Verify that a valid path was provided and exists
+        if not file_path or not os.path.exists(file_path):
+            raise FileNotFoundError(
+                f"Data file was not found at the specified path: {file_path}"
+            )
+
+        if not os.path.isfile(file_path):
+            raise ValueError(
+                f"The specified path is not a valid file: {file_path}"
+            )
+
+        # 2. Verify case-insensitive .csv extension
+        if not file_path.lower().endswith(".csv"):
+            raise ValueError(
+                "Invalid file format. The file must be a CSV (.csv) file."
+            )
+
+        # 3. Read dataset using pandas
         df = pd.read_csv(file_path)
-        
-        # 4. التحقق من أن الملف يحتوي على بيانات وليست فارغة
-        if df.empty:
-            raise ValueError("ملف البيانات فارغ تماماً!")
-            
-        logging.info(f"تم تحميل الملف بنجاح! عدد السير الذاتية المتاحة: {len(df)}")
+
+        # 4. Verify that the DataFrame has rows and columns
+        if df.empty or len(df.columns) == 0:
+            raise ValueError("The data file is completely empty!")
+
+        # 5. Verify required columns if provided
+        if required_columns:
+            missing_cols = [
+                col for col in required_columns if col not in df.columns
+            ]
+            if missing_cols:
+                raise ValueError(
+                    f"Missing required columns in the file: {missing_cols}"
+                )
+
+        logging.info(
+            "File loaded successfully! Available resumes count: %d",
+            len(df),
+        )
         return df
 
+    except pd.errors.EmptyDataError:
+        logging.error("The CSV file is empty and contains no readable data.")
+        return None
     except Exception as e:
-        logging.error(f"حدث خطأ أثناء تحميل أو التحقق من البيانات: {e}")
+        logging.error("An error occurred while loading or validating data: %s", e)
         return None
 
-# اختبار الكود إذا تم تشغيل هذا الملف مباشرة
+
+# Standalone test when running this module directly
 if __name__ == "__main__":
-    print("جاري اختبار تحميل البيانات...")
+    print("Testing data loading...")
     df_test = load_and_validate_data()
     if df_test is not None:
-        print("أول 3 أسطر من البيانات:")
+        print("First 3 rows of data:")
         print(df_test.head(3))
