@@ -1,0 +1,28 @@
+SAMPLE JOB DESCRIPTIONS FOR TESTING
+
+
+1) Data Scientist
+
+We are looking for a Data Scientist with strong experience in Python, machine learning, and natural language processing (NLP). The candidate will build text classification models using scikit-learn, perform data analysis, and create data visualizations. Experience with pandas, SQL, and Streamlit is a plus.
+
+Expected behavior: Sara and Lina rank highest. Omar and Reem rank lowest.
+
+
+2) HR Specialist
+
+We are hiring an HR Specialist to manage recruitment and talent acquisition. The role includes screening resumes, conducting interviews, onboarding new employees, and supporting payroll and employee engagement. Experience with applicant tracking systems is preferred.
+
+Expected behavior: Noura ranks first. Maha rank lowest.
+
+
+3) Backend Software Developer
+
+We need a backend software developer to build REST APIs using Python and Flask. The candidate should have experience with SQL databases, Git, Docker, and writing unit tests with pytest.
+
+Expected behavior: Faisal ranks first. Reem rank lowest.
+
+4) Data Analyst
+
+We are looking for a Data Analyst to analyze sales data using Excel, SQL, and Power BI. The role includes building dashboards, creating data visualizations, and writing weekly reports.
+
+Expected behavior: Huda ranks first, then Sara. Reem rank lowest.
