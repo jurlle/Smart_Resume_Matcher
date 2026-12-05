@@ -3,6 +3,27 @@ from src.resume_processing import clean_resume_text, transform_resume_text
 from src.ai_matcher import calculate_matching_scores, evaluate_ranking
 
 
+def test_clean_resume_text_basic_and_empty():
+    cleaned = clean_resume_text("  Python,   SQL!! & Machine Learning...  ")
+    assert isinstance(cleaned, str)
+    assert len(cleaned) > 0
+    assert clean_resume_text("") == ""
+    assert clean_resume_text(None) == ""
+
+
+def test_transform_resume_text():
+    df = pd.DataFrame({
+        "ID": [101, 102],
+        "Category": ["DATA-SCIENCE", "HR"],
+        "Resume_str": [
+            "Experienced Python developer with SQL and machine learning.",
+            "HR specialist handling payroll, recruitment, and onboarding.",
+        ],
+    })
+    transformed = transform_resume_text(df)
+    assert transformed is not None
+
+
 def test_matching_and_evaluation_integration():
     resumes = [
         {
