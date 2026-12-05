@@ -41,6 +41,7 @@ Recruiters spend hours reading resumes one by one and comparing them with a job'
 Smart_Resume_Matcher/
 ├── app.py                    # Streamlit interface – entry point of the project
 ├── config.py                 # Project settings (paths and limits)
+├── config_example.py         # Example configuration with comments
 ├── run_pipeline.py           # Full data workflow on the dataset (Load → Summary)
 ├── requirements.txt          # Python libraries needed
 ├── README.md                 # This file
@@ -49,10 +50,12 @@ Smart_Resume_Matcher/
 │   ├── resume_processing.py  # Clean, explore, visualize, transform & export
 │   └── ai_matcher.py         # AI matching, evaluation and top matching terms
 ├── tests/
-│   └── test_ai_matcher.py    # Unit tests for the AI module
+│   ├── test_ai_matcher.py                    # Unit tests for the AI module
+│   └── test_resume_processing_and_eval.py    # Tests for text processing + evaluation
 ├── data/
 │   ├── Resume.csv            # Resume dataset (text + category)
-│   └── resume_data/          # Sample resumes as PDF files, one folder per category
+│   ├── resume_data/          # Dataset resumes as PDF files, one folder per category
+│   └── samples/              # 8 test resumes + 4 test job descriptions
 └── outputs/                  # Charts created by run_pipeline.py
 ```
 
@@ -119,7 +122,7 @@ python -m nltk.downloader stopwords wordnet
 
 ## Configuration
 
-All project settings are kept in one place, `config.py`, so they can be changed without editing the code:
+All project settings are kept in one place, `config.py`, so they can be changed without editing the code. `config_example.py` is a commented copy to use as a reference when setting up the project on another computer:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -162,14 +165,22 @@ The app opens in your browser (usually at `http://localhost:8501`). It has two t
 
 ### Example
 
-1. Paste this job description:
-   ```
-   We need a financial analyst with Excel, financial modeling, accounting and valuation skills
-   ```
-2. Upload a few resumes from `data/resume_data/FINANCE/` and a few from `data/resume_data/CHEF/`.
+The folder `data/samples/` has 8 test resumes and the file `sample_job_descriptions.txt` with 4 job descriptions and the expected result of each one.
+
+1. Open `data/samples/sample_job_descriptions.txt` and copy one job description (for example **Data Scientist**).
+2. Paste it in the app and upload all 8 PDF files from `data/samples/`.
 3. Click **Analyze & Match**.
 
-**Expected result:** the Finance resumes are ranked at the top with clearly higher scores, and the Chef resumes are at the bottom.
+**Expected results:**
+
+| Job description | Expected top candidate(s) |
+|---|---|
+| Data Scientist | Sara, then Lina |
+| HR Specialist | Noura |
+| Backend Software Developer | Faisal |
+| Data Analyst | Huda, then Sara |
+
+You can also test with the dataset resumes: paste a finance job description and upload resumes from `data/resume_data/FINANCE/` and `data/resume_data/CHEF/` – the Finance resumes should rank at the top.
 
 ### Invalid input examples
 
