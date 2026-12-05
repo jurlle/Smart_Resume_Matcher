@@ -20,8 +20,10 @@ import pandas as pd
 import pdfplumber
 import streamlit as st
 
+from config import DATA_PATH, MAX_FILE_SIZE_MB, MIN_JOB_DESCRIPTION_WORDS
+from src.data_processor import load_and_validate_data
 from src.ai_matcher import calculate_matching_scores, top_matching_terms
-from src.resume_processing import clean_resume_text, transform_resume_text
+from src.resume_processing import clean_resume_text, transform_resume_text, visualize_categories
 
 # ---------------------------------------------------------------------------
 # 1) Logging: every important event is saved in logs/app.log
@@ -36,10 +38,6 @@ logging.basicConfig(
     ],
 )
 logger = logging.getLogger("app")
-
-# Simple settings for the interface
-from config import MAX_FILE_SIZE_MB, MIN_JOB_DESCRIPTION_WORDS
-
 
 # ---------------------------------------------------------------------------
 # 2) Helper functions
@@ -150,7 +148,159 @@ def plot_scores(results: pd.DataFrame, top_n: int = 10):
 
 
 # ---------------------------------------------------------------------------
-# 3) The page
+# 3) The two tabs of the app: Match Resumes + Dataset Insights
+# ---------------------------------------------------------------------------
+@st.cache_data
+def load_dataset():
+    """Load the resume dataset once and keep it in memory (cache)."""
+    return load_and_validate_data(DATA_PATH, required_columns=["Resume_str", "Category"])
+
+
+def render_insights_tab() -> None:
+    """Show exploration statistics and charts of the resume dataset."""
+    st.subheader("📊 Dataset Insights")
+    st.caption(
+        "Exploration of the Kaggle Resume Dataset used in this project "
+        "(Load → Validate → Explore → Visualize)."
+    )
+
+    df = load_dataset()
+    if df is None:
+        st.error(f"The dataset could not be loaded from '{DATA_PATH}'. Check the path in config.py.")
+        return
+
+    lengths = df["Resume_str"].fillna("").astype(str).str.split().str.len()
+
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Resumes", len(df))
+    col2.metric("Categories", df["Category"].nunique())
+    col3.metric("Missing resume texts", int(df["Resume_str"].isna().sum()))
+    col4.metric("Duplicate resume texts", int(df["Resume_str"].duplicated().sum()))
+
+    st.markdown("**Number of resumes per category**")
+    visualize_categories(df)  # draws the chart with seaborn
+    st.pyplot(plt.gcf())
+    plt.close()
+
+    st.markdown("**Resume length (number of words)**")
+    fig, ax = plt.subplots(figsize=(10, 4))
+    ax.hist(lengths, bins=40, color="#2E86AB", edgecolor="white")
+    ax.set_xlabel("Number of words")
+    ax.set_ylabel("Number of resumes")
+    fig.tight_layout()
+    st.pyplot(fig)
+    plt.close(fig)
+
+    st.write(
+        f"Average resume length: **{lengths.mean():.0f} words** "
+        f"(shortest {lengths.min()}, longest {lengths.max()})."
+    )
+
+    with st.expander("Preview the data"):
+        st.dataframe(df[["Category", "Resume_str"]].head(20), use_container_width=True)
+
+
+def render_matching_tab() -> None:
+    """The main screen: job description + resumes -> ranked candidates."""
+    job_description = st.text_area(
+        "Job Description",
+        height=200,
+        placeholder="Example: We are looking for a financial analyst with experience in Excel, financial modeling...",
+    )
+
+    uploaded_files = st.file_uploader(
+        "Upload Resumes (PDF)",
+        type=["pdf"],
+        accept_multiple_files=True,
+    )
+
+    # ---------------------------------------------------------------------------
+    # When the button is clicked: validate -> process -> AI -> save results
+    # ---------------------------------------------------------------------------
+    if st.button("Analyze & Match", type="primary"):
+        errors = validate_inputs(job_description, uploaded_files)
+
+        if errors:
+            for message in errors:
+                st.error(message)
+            logger.warning("Invalid input: %s", errors)
+            st.session_state.pop("results", None)
+        else:
+            try:
+                with st.spinner("Reading and analyzing resumes..."):
+                    resumes_data, skipped = process_resumes(uploaded_files)
+
+                    if not resumes_data:
+                        st.error("None of the uploaded files could be read. Please upload valid PDF resumes.")
+                        st.session_state.pop("results", None)
+                    else:
+                        job_text = prepare_text(job_description)
+                        results = calculate_matching_scores(job_text, resumes_data)
+
+                        # Save everything so it stays on screen after the page reruns
+                        st.session_state["results"] = results
+                        st.session_state["resumes_data"] = resumes_data
+                        st.session_state["job_text"] = job_text
+                        st.session_state["skipped"] = skipped
+                        logger.info("Matching completed for %d candidates.", len(results))
+
+            except Exception as error:
+                logger.exception("Unexpected error during analysis")
+                st.error(f"Something went wrong while analyzing the resumes: {error}")
+                st.session_state.pop("results", None)
+
+    # ---------------------------------------------------------------------------
+    # Show the results
+    # ---------------------------------------------------------------------------
+    if "results" in st.session_state:
+        results = st.session_state["results"]
+        resumes_data = st.session_state["resumes_data"]
+        job_text = st.session_state["job_text"]
+
+        for message in st.session_state.get("skipped", []):
+            st.warning(f"Skipped: {message}")
+
+        st.subheader("🏆 Results")
+
+        best = results.iloc[0]
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Resumes analyzed", len(results))
+        col2.metric("Best candidate", best["Candidate"])
+        col3.metric("Best score", f"{best['Matching_Score']:.1f}%")
+
+        # Table with a rank column starting at 1
+        table = results.copy()
+        table.index = range(1, len(table) + 1)
+        table.index.name = "Rank"
+        st.dataframe(table, use_container_width=True)
+
+        # Chart
+        st.pyplot(plot_scores(results))
+
+        # Why did each candidate get this score?
+        st.subheader("🔍 Why this score?")
+        st.caption("The words shared between the job description and each resume that added most to the score.")
+        texts_by_name = {r["candidate_name"]: r["cleaned_text"] for r in resumes_data}
+        for name in results["Candidate"].head(5):
+            with st.expander(name):
+                terms = top_matching_terms(job_text, texts_by_name[name], top_n=10)
+                if terms:
+                    st.write(", ".join(term for term, _ in terms))
+                else:
+                    st.write("No shared important words were found.")
+
+        # Export to CSV
+        st.download_button(
+            label="⬇️ Download results (CSV)",
+            data=results.to_csv(index=False).encode("utf-8"),
+            file_name="matching_results.csv",
+            mime="text/csv",
+        )
+
+
+
+# ---------------------------------------------------------------------------
+# 4) The page: title, sidebar and tabs
 # ---------------------------------------------------------------------------
 st.set_page_config(page_title="Smart Resume Matcher", page_icon="📄", layout="wide")
 
@@ -174,97 +324,9 @@ with st.sidebar:
         "Always review the resumes yourself."
     )
 
-job_description = st.text_area(
-    "Job Description",
-    height=200,
-    placeholder="Example: We are looking for a financial analyst with experience in Excel, financial modeling...",
-)
 
-uploaded_files = st.file_uploader(
-    "Upload Resumes (PDF)",
-    type=["pdf"],
-    accept_multiple_files=True,
-)
-
-# ---------------------------------------------------------------------------
-# 4) When the button is clicked: validate -> process -> AI -> save results
-# ---------------------------------------------------------------------------
-if st.button("Analyze & Match", type="primary"):
-    errors = validate_inputs(job_description, uploaded_files)
-
-    if errors:
-        for message in errors:
-            st.error(message)
-        logger.warning("Invalid input: %s", errors)
-        st.session_state.pop("results", None)
-    else:
-        try:
-            with st.spinner("Reading and analyzing resumes..."):
-                resumes_data, skipped = process_resumes(uploaded_files)
-
-                if not resumes_data:
-                    st.error("None of the uploaded files could be read. Please upload valid PDF resumes.")
-                    st.session_state.pop("results", None)
-                else:
-                    job_text = prepare_text(job_description)
-                    results = calculate_matching_scores(job_text, resumes_data)
-
-                    # Save everything so it stays on screen after the page reruns
-                    st.session_state["results"] = results
-                    st.session_state["resumes_data"] = resumes_data
-                    st.session_state["job_text"] = job_text
-                    st.session_state["skipped"] = skipped
-                    logger.info("Matching completed for %d candidates.", len(results))
-
-        except Exception as error:
-            logger.exception("Unexpected error during analysis")
-            st.error(f"Something went wrong while analyzing the resumes: {error}")
-            st.session_state.pop("results", None)
-
-# ---------------------------------------------------------------------------
-# 5) Show the results
-# ---------------------------------------------------------------------------
-if "results" in st.session_state:
-    results = st.session_state["results"]
-    resumes_data = st.session_state["resumes_data"]
-    job_text = st.session_state["job_text"]
-
-    for message in st.session_state.get("skipped", []):
-        st.warning(f"Skipped: {message}")
-
-    st.subheader("🏆 Results")
-
-    best = results.iloc[0]
-    col1, col2, col3 = st.columns(3)
-    col1.metric("Resumes analyzed", len(results))
-    col2.metric("Best candidate", best["Candidate"])
-    col3.metric("Best score", f"{best['Matching_Score']:.1f}%")
-
-    # Table with a rank column starting at 1
-    table = results.copy()
-    table.index = range(1, len(table) + 1)
-    table.index.name = "Rank"
-    st.dataframe(table, use_container_width=True)
-
-    # Chart
-    st.pyplot(plot_scores(results))
-
-    # Why did each candidate get this score?
-    st.subheader("🔍 Why this score?")
-    st.caption("The words shared between the job description and each resume that added most to the score.")
-    texts_by_name = {r["candidate_name"]: r["cleaned_text"] for r in resumes_data}
-    for name in results["Candidate"].head(5):
-        with st.expander(name):
-            terms = top_matching_terms(job_text, texts_by_name[name], top_n=10)
-            if terms:
-                st.write(", ".join(term for term, _ in terms))
-            else:
-                st.write("No shared important words were found.")
-
-    # Export to CSV
-    st.download_button(
-        label="⬇️ Download results (CSV)",
-        data=results.to_csv(index=False).encode("utf-8"),
-        file_name="matching_results.csv",
-        mime="text/csv",
-    )
+tab_match, tab_insights = st.tabs(["🎯 Match Resumes", "📊 Dataset Insights"])
+with tab_match:
+    render_matching_tab()
+with tab_insights:
+    render_insights_tab()
