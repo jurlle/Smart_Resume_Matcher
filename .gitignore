@@ -3,3 +3,4 @@ __pycache__/
 .ipynb_checkpoints/
 logs/
 data/processed_resumes.csv
+venv/
