@@ -43,6 +43,7 @@ Smart_Resume_Matcher/
 ├── config.py                 # Project settings (paths and limits)
 ├── config_example.py         # Example configuration with comments
 ├── run_pipeline.py           # Full data workflow on the dataset (Load → Summary)
+├── evaluate.py               # Evaluation of the matching model on the dataset
 ├── requirements.txt          # Python libraries needed
 ├── README.md                 # This file
 ├── src/
@@ -50,13 +51,13 @@ Smart_Resume_Matcher/
 │   ├── resume_processing.py  # Clean, explore, visualize, transform & export
 │   └── ai_matcher.py         # AI matching, evaluation and top matching terms
 ├── tests/
-│   ├── test_ai_matcher.py                    # Unit tests for the AI module
-│   └── test_resume_processing_and_eval.py    # Tests for text processing + evaluation
+│   ├── test_ai_matcher.py          # Unit tests for the AI module
+│   └── test_resume_processing.py   # Tests for cleaning, transformation and matching
 ├── data/
 │   ├── Resume.csv            # Resume dataset (text + category)
 │   ├── resume_data/          # Dataset resumes as PDF files, one folder per category
 │   └── samples/              # 8 test resumes + 4 test job descriptions
-└── outputs/                  # Charts created by run_pipeline.py
+└── outputs/                  # Charts and evaluation results
 ```
 
 ---
@@ -200,6 +201,24 @@ From the project folder:
 ```bash
 python -m pytest
 ```
+
+---
+
+## Evaluation
+
+The dataset has no human scores for "resume X fits job Y", so the resume **Category** is used as an indirect ground truth. `evaluate.py` writes one job description for each of 8 categories, ranks a fixed random sample of 480 resumes (20 per category) and checks how many of the top results come from the right category.
+
+```bash
+python evaluate.py
+```
+
+| Metric | Result | Random ranking |
+|---|---|---|
+| Average Precision@10 | **0.68** | 0.04 |
+| Average R-Precision | **0.56** | 0.04 |
+| Top-1 resume from the correct category | **5 of 8** | – |
+
+The full results are saved in `outputs/evaluation_results.csv`, and the wrong resumes found in the top 10 (with the words they share with the job description) in `outputs/evaluation_errors.csv`.
 
 ---
 
