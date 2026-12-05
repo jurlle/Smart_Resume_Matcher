@@ -5,7 +5,7 @@ SAMPLE JOB DESCRIPTIONS FOR TESTING
 
 We are looking for a Data Scientist with strong experience in Python, machine learning, and natural language processing (NLP). The candidate will build text classification models using scikit-learn, perform data analysis, and create data visualizations. Experience with pandas, SQL, and Streamlit is a plus.
 
-Expected behavior: Sara and Lina rank highest. Omar and Reem rank lowest.
+Expected behavior: Sara and Lina rank highest. Maha and Reem rank lowest.
 
 
 2) HR Specialist
